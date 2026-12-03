@@ -1,4 +1,3 @@
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <curses.h>
@@ -15,6 +14,10 @@ int length;
 
 int foodX, foodY;
 int direction;
+
+int obstacleX[100];
+int obstacleY[100];
+int obstacleCount;
 
 volatile sig_atomic_t running = 1;
 
@@ -40,6 +43,54 @@ void drawBoard()
     }
 }
 
+void createObstacles()
+{
+    int i, j;
+    int valid;
+
+    for (i = 0; i < obstacleCount; i++)
+    {
+        do
+        {
+            valid = 1;
+
+            obstacleX[i] = rand() % WIDTH + 1;
+            obstacleY[i] = rand() % HEIGHT + 1;
+
+            // Check snake position
+            for (j = 0; j < length; j++)
+            {
+                if (snakeX[j] == obstacleX[i] &&
+                    snakeY[j] == obstacleY[i])
+                {
+                    valid = 0;
+                }
+            }
+
+            // Check other obstacles
+            for (j = 0; j < i; j++)
+            {
+                if (obstacleX[j] == obstacleX[i] &&
+                    obstacleY[j] == obstacleY[i])
+                {
+                    valid = 0;
+                }
+            }
+
+        } while (valid == 0);
+    }
+}
+
+void drawObstacles()
+{
+    int i;
+
+    for (i = 0; i < obstacleCount; i++)
+    {
+        mvaddch(obstacleY[i], obstacleX[i], '#');
+    }
+}
+
 void createFood()
 {
     int i;
@@ -52,10 +103,24 @@ void createFood()
         foodX = rand() % WIDTH + 1;
         foodY = rand() % HEIGHT + 1;
 
+        // Check snake position
         for (i = 0; i < length; i++)
         {
-            if (snakeX[i] == foodX && snakeY[i] == foodY)
+            if (snakeX[i] == foodX &&
+                snakeY[i] == foodY)
+            {
                 valid = 0;
+            }
+        }
+
+        // Check obstacle position
+        for (i = 0; i < obstacleCount; i++)
+        {
+            if (obstacleX[i] == foodX &&
+                obstacleY[i] == foodY)
+            {
+                valid = 0;
+            }
         }
 
     } while (valid == 0);
@@ -85,8 +150,10 @@ void resetGame()
     snakeX[2] = WIDTH / 2 - 2;
     snakeY[2] = HEIGHT / 2;
 
+    createObstacles();
     createFood();
 }
+
 void selectDifficulty()
 {
     int choice;
@@ -112,20 +179,24 @@ void selectDifficulty()
     {
         WIDTH = 60;
         HEIGHT = 30;
+        obstacleCount = 5;
     }
     else if (choice == '2')
     {
         WIDTH = 50;
         HEIGHT = 25;
+        obstacleCount = 10;
     }
     else
     {
         WIDTH = 40;
         HEIGHT = 20;
+        obstacleCount = 15;
     }
 
     nodelay(stdscr, TRUE);
 }
+
 int main()
 {
     int i;
@@ -168,6 +239,10 @@ int main()
     while (running)
     {
         selectDifficulty();
+
+        if (!running)
+            break;
+
         resetGame();
 
         score = 0;
@@ -210,12 +285,25 @@ int main()
             // Check walls
             if (nextX <= 0 || nextX > WIDTH ||
                 nextY <= 0 || nextY > HEIGHT)
+            {
                 gameOver = 1;
+            }
+
+            // Check obstacles
+            for (i = 0; i < obstacleCount; i++)
+            {
+                if (nextX == obstacleX[i] &&
+                    nextY == obstacleY[i])
+                {
+                    gameOver = 1;
+                }
+            }
 
             // Check snake body
             for (i = 0; i < length; i++)
             {
-                if (snakeX[i] == nextX && snakeY[i] == nextY)
+                if (snakeX[i] == nextX &&
+                    snakeY[i] == nextY)
                 {
                     if (eating || i != length - 1)
                         gameOver = 1;
@@ -249,12 +337,14 @@ int main()
             clear();
 
             drawBoard();
+            drawObstacles();
 
             mvaddch(foodY, foodX, '*');
 
             drawSnake();
 
             mvprintw(HEIGHT + 2, 0, "Score: %d", score);
+            mvprintw(HEIGHT + 3, 0, "Obstacles: %d", obstacleCount);
 
             refresh();
 
