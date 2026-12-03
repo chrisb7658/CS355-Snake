@@ -5,27 +5,33 @@
 #include <unistd.h>
 #include <signal.h>
 
+// Chris - Adjustable board dimensions
 int WIDTH = 40;
 int HEIGHT = 20;
 
+// Ryan and Chris - Store snake coordinates and length
 int snakeX[1800];
 int snakeY[1800];
 int length;
 
+// Ryan - Food position and snake direction
 int foodX, foodY;
 int direction;
 
+// Ryan - Store obstacle positions
 int obstacleX[100];
 int obstacleY[100];
 int obstacleCount;
 
 volatile sig_atomic_t running = 1;
 
+// Ryan - Stop the game when CTRL+C is pressed
 void stopGame(int sig)
 {
     running = 0;
 }
 
+// Chris - Draw the border around the game board
 void drawBoard()
 {
     int x, y;
@@ -43,6 +49,7 @@ void drawBoard()
     }
 }
 
+// Ryan - Generate random obstacles without overlapping
 void createObstacles()
 {
     int i, j;
@@ -81,6 +88,7 @@ void createObstacles()
     }
 }
 
+// Ryan - Draw obstacles on the board
 void drawObstacles()
 {
     int i;
@@ -91,6 +99,7 @@ void drawObstacles()
     }
 }
 
+// Ryan - Generate food away from the snake and obstacles
 void createFood()
 {
     int i;
@@ -126,16 +135,24 @@ void createFood()
     } while (valid == 0);
 }
 
+// Ryan - Draw the snake
+// Chris - Add green color to the snake
 void drawSnake()
 {
     int i;
+
+    attron(COLOR_PAIR(1));
 
     for (i = 0; i < length; i++)
     {
         mvaddch(snakeY[i], snakeX[i], 'O');
     }
+
+    attroff(COLOR_PAIR(1));
 }
 
+// Ryan - Reset the game, snake, food and obstacles
+// Chris - Adjust the starting position based on board size
 void resetGame()
 {
     length = 3;
@@ -154,6 +171,8 @@ void resetGame()
     createFood();
 }
 
+// Chris - Difficulty selection and board size
+// Ryan - Obstacle count for each difficulty
 void selectDifficulty()
 {
     int choice;
@@ -197,6 +216,7 @@ void selectDifficulty()
     nodelay(stdscr, TRUE);
 }
 
+// Ryan and Chris - Set up and run the Snake game
 int main()
 {
     int i;
@@ -210,6 +230,7 @@ int main()
 
     signal(SIGINT, stopGame);
 
+    // Ryan and Chris - Set up the terminal
     initscr();
     cbreak();
     noecho();
@@ -217,7 +238,12 @@ int main()
     keypad(stdscr, TRUE);
     nodelay(stdscr, TRUE);
 
-    // Start screen
+    // Chris - Set up snake and food colors
+    start_color();
+    init_pair(1, COLOR_GREEN, COLOR_BLACK);
+    init_pair(2, COLOR_RED, COLOR_BLACK);
+
+    // Ryan - Start screen
     while (running)
     {
         clear();
@@ -236,8 +262,10 @@ int main()
         usleep(50000);
     }
 
+    // Ryan and Chris - Start a new round
     while (running)
     {
+        // Chris - Select difficulty before each round
         selectDifficulty();
 
         if (!running)
@@ -248,9 +276,11 @@ int main()
         score = 0;
         gameOver = 0;
 
-        // Game loop
-        while (running && gameOver == 0)
+        // Ryan - Game loop
+        // Chris - Winning length condition
+        while (running && gameOver == 0 && length < WIDTH + HEIGHT + 2)
         {
+            // Ryan - Keyboard controls
             key = getch();
 
             if (key == KEY_UP && direction != KEY_DOWN)
@@ -265,6 +295,7 @@ int main()
             else if (key == KEY_RIGHT && direction != KEY_LEFT)
                 direction = KEY_RIGHT;
 
+            // Ryan - Calculate the next snake position
             nextX = snakeX[0];
             nextY = snakeY[0];
 
@@ -282,14 +313,14 @@ int main()
 
             eating = (nextX == foodX && nextY == foodY);
 
-            // Check walls
+            // Ryan - Check wall collisions
             if (nextX <= 0 || nextX > WIDTH ||
                 nextY <= 0 || nextY > HEIGHT)
             {
                 gameOver = 1;
             }
 
-            // Check obstacles
+            // Ryan - Check obstacle collisions
             for (i = 0; i < obstacleCount; i++)
             {
                 if (nextX == obstacleX[i] &&
@@ -299,7 +330,7 @@ int main()
                 }
             }
 
-            // Check snake body
+            // Ryan - Check snake body collisions
             for (i = 0; i < length; i++)
             {
                 if (snakeX[i] == nextX &&
@@ -310,6 +341,7 @@ int main()
                 }
             }
 
+            // Ryan - Handle snake growth and movement
             if (gameOver == 0)
             {
                 if (eating)
@@ -333,13 +365,16 @@ int main()
                     createFood();
             }
 
-            // Draw game
+            // Ryan and Chris - Draw the game
             clear();
 
             drawBoard();
             drawObstacles();
 
+            // Chris - Display food in red
+            attron(COLOR_PAIR(2));
             mvaddch(foodY, foodX, '*');
+            attroff(COLOR_PAIR(2));
 
             drawSnake();
 
@@ -354,19 +389,24 @@ int main()
         if (!running)
             break;
 
-        // Game over screen
+        // Ryan - Game over screen
         nodelay(stdscr, TRUE);
 
         clear();
 
-        mvprintw(5, 15, "GAME OVER!");
+        // Chris - Display the win or lose message
+        if (length >= WIDTH + HEIGHT + 2)
+            mvprintw(5, 15, "YOU WIN!");
+        else
+            mvprintw(5, 15, "GAME OVER!");
+
         mvprintw(7, 15, "Final Score: %d", score);
         mvprintw(10, 10, "Press ENTER to play again");
         mvprintw(12, 10, "Press CTRL+C to exit");
 
         refresh();
 
-        // Wait for Enter
+        // Ryan - Wait for the player to restart
         while (running)
         {
             key = getch();
