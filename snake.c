@@ -1,12 +1,10 @@
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <curses.h>
 #include <time.h>
 #include <unistd.h>
 #include <signal.h>
-
-#define WIDTH 40
-#define HEIGHT 20
 
 #define WIDTH 40
 #define HEIGHT 20
@@ -19,6 +17,11 @@ int foodX, foodY;
 int direction;
 
 volatile sig_atomic_t running = 1;
+
+void stopGame(int sig)
+{
+    running = 0;
+}
 
 void drawBoard()
 {
@@ -35,6 +38,27 @@ void drawBoard()
             }
         }
     }
+}
+
+void createFood()
+{
+    int i;
+    int valid;
+
+    do
+    {
+        valid = 1;
+
+        foodX = rand() % WIDTH + 1;
+        foodY = rand() % HEIGHT + 1;
+
+        for (i = 0; i < length; i++)
+        {
+            if (snakeX[i] == foodX && snakeY[i] == foodY)
+                valid = 0;
+        }
+
+    } while (valid == 0);
 }
 
 void drawSnake()
@@ -64,39 +88,168 @@ void resetGame()
     createFood();
 }
 
-void createFood()
-{
-    int i;
-    int valid;
-
-    do
-    {
-        valid = 1;
-
-        foodX = rand() % WIDTH + 1;
-        foodY = rand() % HEIGHT + 1;
-
-        for (i = 0; i < length; i++)
-        {
-            if (snakeX[i] == foodX && snakeY[i] == foodY)
-                valid = 0;
-        }
-
-    } while (valid == 0);
-}
-
 int main()
 {
+    int i;
+    int nextX, nextY;
+    int gameOver;
+    int score;
+    int key;
+    int eating;
+
+    srand(time(NULL));
+
+    signal(SIGINT, stopGame);
+
     initscr();
+    cbreak();
     noecho();
     curs_set(0);
+    keypad(stdscr, TRUE);
+    nodelay(stdscr, TRUE);
 
-    drawBoard();
+    // Start screen
+    while (running)
+    {
+        clear();
 
-    mvprintw(HEIGHT + 3, 0, "Press any key to exit.");
-    refresh();
+        mvprintw(5, 15, "SNAKE GAME");
+        mvprintw(8, 10, "Press ENTER to start");
+        mvprintw(10, 10, "Press CTRL+C to exit");
 
-    getch();
+        refresh();
+
+        key = getch();
+
+        if (key == '\n' || key == KEY_ENTER || key == '\r')
+            break;
+
+        usleep(50000);
+    }
+
+    while (running)
+    {
+        resetGame();
+
+        score = 0;
+        gameOver = 0;
+
+        // Game loop
+        while (running && gameOver == 0)
+        {
+            key = getch();
+
+            if (key == KEY_UP && direction != KEY_DOWN)
+                direction = KEY_UP;
+
+            else if (key == KEY_DOWN && direction != KEY_UP)
+                direction = KEY_DOWN;
+
+            else if (key == KEY_LEFT && direction != KEY_RIGHT)
+                direction = KEY_LEFT;
+
+            else if (key == KEY_RIGHT && direction != KEY_LEFT)
+                direction = KEY_RIGHT;
+
+            nextX = snakeX[0];
+            nextY = snakeY[0];
+
+            if (direction == KEY_UP)
+                nextY--;
+
+            else if (direction == KEY_DOWN)
+                nextY++;
+
+            else if (direction == KEY_LEFT)
+                nextX--;
+
+            else if (direction == KEY_RIGHT)
+                nextX++;
+
+            eating = (nextX == foodX && nextY == foodY);
+
+            // Check walls
+            if (nextX <= 0 || nextX > WIDTH ||
+                nextY <= 0 || nextY > HEIGHT)
+                gameOver = 1;
+
+            // Check snake body
+            for (i = 0; i < length; i++)
+            {
+                if (snakeX[i] == nextX && snakeY[i] == nextY)
+                {
+                    if (eating || i != length - 1)
+                        gameOver = 1;
+                }
+            }
+
+            if (gameOver == 0)
+            {
+                if (eating)
+                {
+                    length++;
+                    score++;
+                }
+
+                // Move body
+                for (i = length - 1; i > 0; i--)
+                {
+                    snakeX[i] = snakeX[i - 1];
+                    snakeY[i] = snakeY[i - 1];
+                }
+
+                // Move head
+                snakeX[0] = nextX;
+                snakeY[0] = nextY;
+
+                if (eating)
+                    createFood();
+            }
+
+            // Draw game
+            clear();
+
+            drawBoard();
+
+            mvaddch(foodY, foodX, '*');
+
+            drawSnake();
+
+            mvprintw(HEIGHT + 2, 0, "Score: %d", score);
+
+            refresh();
+
+            usleep(250000);
+        }
+
+        if (!running)
+            break;
+
+        // Game over screen
+        nodelay(stdscr, TRUE);
+
+        clear();
+
+        mvprintw(5, 15, "GAME OVER!");
+        mvprintw(7, 15, "Final Score: %d", score);
+        mvprintw(10, 10, "Press ENTER to play again");
+        mvprintw(12, 10, "Press CTRL+C to exit");
+
+        refresh();
+
+        // Wait for Enter
+        while (running)
+        {
+            key = getch();
+
+            if (key == '\n' || key == KEY_ENTER || key == '\r')
+                break;
+
+            usleep(50000);
+        }
+    }
+
+    // Restore terminal
     endwin();
 
     return 0;
