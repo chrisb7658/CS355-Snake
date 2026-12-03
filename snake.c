@@ -6,11 +6,11 @@
 #include <unistd.h>
 #include <signal.h>
 
-#define WIDTH 40
-#define HEIGHT 20
+int WIDTH = 40;
+int HEIGHT = 20;
 
-int snakeX[400];
-int snakeY[400];
+int snakeX[1800];
+int snakeY[1800];
 int length;
 
 int foodX, foodY;
@@ -76,18 +76,56 @@ void resetGame()
     length = 3;
     direction = KEY_RIGHT;
 
-    snakeX[0] = 20;
-    snakeY[0] = 10;
+    snakeX[0] = WIDTH / 2;
+    snakeY[0] = HEIGHT / 2;
 
-    snakeX[1] = 19;
-    snakeY[1] = 10;
+    snakeX[1] = WIDTH / 2 - 1;
+    snakeY[1] = HEIGHT / 2;
 
-    snakeX[2] = 18;
-    snakeY[2] = 10;
+    snakeX[2] = WIDTH / 2 - 2;
+    snakeY[2] = HEIGHT / 2;
 
     createFood();
 }
+void selectDifficulty()
+{
+    int choice;
 
+    clear();
+
+    mvprintw(3, 10, "Select Difficulty");
+    mvprintw(5, 10, "1. Easy");
+    mvprintw(6, 10, "2. Medium");
+    mvprintw(7, 10, "3. Hard");
+
+    refresh();
+
+    nodelay(stdscr, FALSE);
+
+    do
+    {
+        choice = getch();
+
+    } while (choice != '1' && choice != '2' && choice != '3');
+
+    if (choice == '1')
+    {
+        WIDTH = 60;
+        HEIGHT = 30;
+    }
+    else if (choice == '2')
+    {
+        WIDTH = 50;
+        HEIGHT = 25;
+    }
+    else
+    {
+        WIDTH = 40;
+        HEIGHT = 20;
+    }
+
+    nodelay(stdscr, TRUE);
+}
 int main()
 {
     int i;
@@ -129,6 +167,7 @@ int main()
 
     while (running)
     {
+        selectDifficulty();
         resetGame();
 
         score = 0;
